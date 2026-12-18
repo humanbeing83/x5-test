@@ -34,13 +34,13 @@ th .resize-handle.resize-active{background:rgba(76,159,39,.22)}
 .group-heading-content{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;width:100%}
 .group-title-area{flex:1;min-width:0}
 .group-heading-content span{display:block;position:sticky;left:calc(var(--campaign-width,337px) + 8px);width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#f5f7f6}
-.group-toggle{flex:none;border:0!important;border-radius:4px!important;width:22px;height:22px;text-align:center!important;line-height:18px!important;font-size:16px!important;color:#56894b!important;background:#fff!important}
+.group-toggle{flex:none;border:0!important;border-radius:4px!important;width:22px;height:22px;text-align:center!important;line-height:18px!important;font-size:16px!important;color:#56894b!important;background:transparent!important}
 .group-toggle:hover{background:#e7f2e3!important}
 .subheading{text-align:left;padding:6px 8px}
 .subheading:has(.window-toggle){overflow:visible}
 .subheading:has(.window-toggle) .resize-handle{top:-34px;height:calc(100% + 34px)}
-.window-toggle{float:right;border:0!important;border-radius:4px!important;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;color:#56894b!important;background:#fff!important;margin:-1px 0 -1px 4px}
-.window-toggle:hover,.window-toggle[aria-expanded=true]{background:#e7f2e3!important}
+.window-toggle{float:right;border:0!important;border-radius:4px!important;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;color:#56894b!important;background:transparent!important;margin:-1px 0 -1px 4px}
+.window-toggle:hover{background:#e7f2e3!important}
 .window-menu{position:fixed;z-index:20;width:148px;padding:4px;background:#fff;border:1px solid #e0e5e2;border-radius:6px;box-shadow:0 4px 14px #25362924}
 .window-menu button{display:block;width:100%;padding:8px 10px;border:0;border-radius:4px;background:#fff;color:#26312e;text-align:left;cursor:pointer;font:inherit;font-size:13px}
 .window-menu button:hover{background:#f1f6ef}
@@ -86,13 +86,11 @@ th .resize-handle.resize-active{background:rgba(76,159,39,.22)}
 .metric-group-heading:hover{background:#f2f5f3}
 .selected-column{transition:background-color .15s ease}
 .selected-column.just-added{animation:added-selection 1.55s ease-out both}
-.cell-skeleton{display:block;width:min(72px,100%);height:12px;border-radius:4px;background:#e8e8e8;animation:skeleton-pulse 1.15s ease-in-out infinite}
 .newly-added{transition:background-color .35s ease-out}
-.columns-highlight .newly-added{background:#e3f2dd;transition-duration:.18s}
-.columns-highlight .group-heading.newly-added .group-heading-content span{background:transparent}
+.newly-added{background:#e3f2dd!important;transition-duration:.18s}
+.group-heading.newly-added .group-heading-content span{background:transparent}
 @keyframes added-selection{0%,70%{background:#dcefd7}100%{background:#f3f5f4}}
-@keyframes skeleton-pulse{0%,100%{background-color:#ededed}50%{background-color:#dedede}}
-@media (prefers-reduced-motion:reduce){.selected-column.just-added,.cell-skeleton{animation:none}.newly-added{transition:none}.columns-highlight .newly-added{background:#e3f2dd}}
+@media (prefers-reduced-motion:reduce){.selected-column.just-added{animation:none}.newly-added{transition:none}}
 .selected-column:hover{background:#e9eeeb}
 @media (prefers-reduced-motion:reduce){.metric-option::before,.metric-group-heading,.selected-column{transition:none}}
 
@@ -136,3 +134,7 @@ th .resize-handle.resize-active{background:rgba(76,159,39,.22)}
 .selected-columns.is-empty{flex:1;display:flex;align-items:center;justify-content:center}
 .selected-empty{display:flex;flex-direction:column;align-items:center;gap:8px;color:#89958e;text-align:center;font-size:14px;line-height:20px}
 .selected-empty svg{width:40px;height:40px;flex:none}
+
+.settings-toast{position:fixed;right:24px;bottom:24px;z-index:40;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 48px);padding:12px 16px;border-radius:8px;background:#fff;color:#262d2d;box-shadow:0 4px 20px #1b2d2433;font-size:14px;line-height:20px}
+.settings-toast[hidden]{display:none}
+.settings-toast-icon{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:#eaf4e6;color:#4c9f27}

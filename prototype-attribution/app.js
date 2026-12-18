@@ -34,12 +34,31 @@ const catalogGroups=[
 const catalogKeys=catalogGroups.flatMap(group=>group.keys);
 const defaultSelection=['period','client','impressions','clicks','ctr','spend','cpm','cpc',...catalogGroups[1].keys,'frequencyView','frequencyClick'];
 const storageKey='x5-column-settings-v1';
-const addedColumnsFeedback={keys:new Set(),loading:false,highlight:false,timer:null,clearTimer:null};
+const addedColumnsFeedback={pending:new Set(),active:new Set(),highlightTimers:new Map()};
 function feedbackKey(key){return groupKey(key)||key}
-function feedbackClass(key){return addedColumnsFeedback.keys.has(feedbackKey(key))?' newly-added':''}
+function feedbackClass(key){return addedColumnsFeedback.active.has(feedbackKey(key))?' newly-added':''}
 function clearAddedColumnsFeedback(){
- clearTimeout(addedColumnsFeedback.timer);clearTimeout(addedColumnsFeedback.clearTimer);
- addedColumnsFeedback.keys.clear();addedColumnsFeedback.loading=false;addedColumnsFeedback.highlight=false;
+ for(const timer of addedColumnsFeedback.highlightTimers.values())clearTimeout(timer);
+ addedColumnsFeedback.highlightTimers.clear();addedColumnsFeedback.pending.clear();addedColumnsFeedback.active.clear();
+}
+function highlightVisibleColumns(){
+ if(!addedColumnsFeedback.pending.size)return;
+ const scroller=document.querySelector('#scroller'),fixed=head.querySelector('.campaign-heading');
+ if(!fixed)return;
+ const viewport=scroller.getBoundingClientRect(),left=Math.max(viewport.left,fixed.getBoundingClientRect().right);
+ for(const key of [...addedColumnsFeedback.pending]){
+  const column=head.querySelector('[data-column-key="'+CSS.escape(key)+'"]');
+  if(!column)continue;
+  const rect=column.getBoundingClientRect();
+  if(rect.right<=left||rect.left>=viewport.right)continue;
+  addedColumnsFeedback.pending.delete(key);addedColumnsFeedback.active.add(key);
+  document.querySelectorAll('[data-column-key="'+CSS.escape(key)+'"]').forEach(cell=>cell.classList.add('newly-added'));
+  const timer=setTimeout(()=>{
+   addedColumnsFeedback.active.delete(key);addedColumnsFeedback.highlightTimers.delete(key);
+   document.querySelectorAll('[data-column-key="'+CSS.escape(key)+'"]').forEach(cell=>cell.classList.remove('newly-added'));
+  },1180);
+  addedColumnsFeedback.highlightTimers.set(key,timer);
+ }
 }
 let selectedColumns=[...defaultSelection];
 try { const saved=JSON.parse(localStorage.getItem(storageKey)); if(Array.isArray(saved)&&saved.every(key=>catalogKeys.includes(key))&&new Set(saved).size===saved.length)selectedColumns=saved; } catch (_) {}
@@ -190,10 +209,11 @@ function openWindowMenu(button){
 }
 document.addEventListener('click',event=>{if(windowMenu&&!windowMenu.contains(event.target)&&!event.target.closest('.window-toggle'))closeWindowMenu()});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&windowMenu){const button=document.querySelector('.window-toggle[aria-expanded="true"]');closeWindowMenu();button?.focus()}});
-document.querySelector('#scroller').addEventListener('scroll',closeWindowMenu);
+document.querySelector('#scroller').addEventListener('scroll',()=>{closeWindowMenu();highlightVisibleColumns()});
+window.addEventListener('resize',highlightVisibleColumns);
 function compareRows(a,b){const col=columns.find(c=>c[2]===state.sort),get=row=>col[1](row.ads?aggregate(row.ads):row,row),av=get(a),bv=get(b);if(av==='—'||bv==='—')return av==='—'?(bv==='—'?0:1):-1;let result;if(state.sort==='period'){const date=s=>s.split('–')[0].split('.').reverse().join('');result=date(av).localeCompare(date(bv))}else if(state.sort==='client'){result=av.localeCompare(bv,'ru')}else{const parse=s=>Number(s.replace(/\s/g,'').replace(',','.').replace(/[^\d.\-]/g,''));result=parse(av)-parse(bv)}return result*(state.asc?1:-1)}
 function visible(){let rows=source.filter(c=>{const q=search.value.trim().toLowerCase();return (!q||[c.name,c.id,...c.ads.flatMap(a=>[a.name,a.id])].some(s=>s.toLowerCase().includes(q)))&&(status.value==='all'||c.status===status.value)&&(client.value==='all'||c.client===client.value)});if(state.sort)rows.sort(compareRows);return rows}
-function cells(data,row){return displayColumns().map(([label,fn,key])=>{const value=fn(data,row);const loading=addedColumnsFeedback.loading&&addedColumnsFeedback.keys.has(feedbackKey(key));return `<td class="${label.length>23?'wide ':''}${state.sort===key?'sorted':''}${feedbackClass(key)}" data-column-key="${feedbackKey(key)}">${loading?'<span class="cell-skeleton" aria-label="Загрузка данных"></span>':label==='Период'&&value.includes('–')?value.replace('–','–<br>'):value}</td>`}).join('')}
+function cells(data,row){return displayColumns().map(([label,fn,key])=>{const value=fn(data,row);return `<td class="${label.length>23?'wide ':''}${state.sort===key?'sorted':''}${feedbackClass(key)}" data-column-key="${feedbackKey(key)}">${value==='—'?'<span class="muted">—</span>':label==='Период'&&value.includes('–')?value.replace('–','–<br>'):value}</td>`}).join('')}
 function rowHtml(c,data,isChild=false){const badge=c.status==='Завершено'?'finished':c.status==='Остановлено'?'stopped':'';return `<tr class="${isChild?'child':''}"><td><div class="campaign-cell"><input type="checkbox" class="check row-check" data-id="${c.id}" aria-label="Выбрать ${c.name}" ${state.selected.has(c.id)?'checked':''}>${isChild?'<span style="width:16px"></span>':`<button class="expand" data-id="${c.id}" aria-expanded="${state.open.has(c.id)}" aria-label="${state.open.has(c.id)?'Свернуть':'Раскрыть'} ${c.name}">›</button>`}<div class="row-text"><div class="name">${c.name}</div><div class="badges"><span class="badge ${badge}">${c.status}</span><span class="id">id: ${c.id}</span></div></div></div></td>${cells(data,c)}</tr>`}
 function render(){const rows=visible(),all=aggregate(rows.flatMap(c=>c.ads)),noColumns=selectedColumns.length===0;let html=rows.length?`<tr class="total"><td>Итого</td>${cells(all,{period:'—',client:'—'})}</tr>`:'';for(const c of rows){html+=rowHtml(c,aggregate(c.ads));if(state.open.has(c.id)){let ads=c.ads.map(a=>({...a,client:c.client,status:c.status,period:c.period}));if(state.sort)ads.sort(compareRows);for(const a of ads)html+=rowHtml(a,a,true)}}body.innerHTML=html;document.querySelector('#empty-columns').hidden=!noColumns;document.querySelector('#empty').hidden=!!rows.length;body.querySelectorAll('.expand').forEach(b=>b.onclick=()=>{state.open.has(b.dataset.id)?state.open.delete(b.dataset.id):state.open.add(b.dataset.id);render()});body.querySelectorAll('.row-check').forEach(b=>b.onchange=()=>b.checked?state.selected.add(b.dataset.id):state.selected.delete(b.dataset.id));}
 search.oninput=render;status.onchange=render;client.onchange=render;document.querySelector('#reset').onclick=()=>{search.value='';status.value='all';client.value='all';updateCampaignClear();render()};
@@ -437,28 +457,25 @@ dialog.querySelector('.dialog-cancel').onclick=closeSettings;
 dialog.addEventListener('cancel',()=>setTimeout(()=>document.querySelector('#columns-settings').focus(),0));
 dialog.addEventListener('click',event=>{if(event.target===dialog)closeSettings()});
 dialog.querySelector('.dialog-reset').onclick=()=>{draftColumns=[...defaultSelection];renderSettings()};
+const settingsToast=document.querySelector('#settings-toast');
+let settingsToastTimer;
+function showSettingsToast(){
+ clearTimeout(settingsToastTimer);settingsToast.hidden=false;
+ settingsToastTimer=setTimeout(()=>{settingsToast.hidden=true},4000);
+}
 dialog.querySelector('.dialog-apply').onclick=()=>{
  const previous=new Set(selectedColumns);
+ const changed=selectedColumns.length!==draftColumns.length||selectedColumns.some((key,index)=>key!==draftColumns[index]);
  const added=draftColumns.filter(key=>!previous.has(key));
  clearAddedColumnsFeedback();
  selectedColumns=[...draftColumns];
  if(state.sort&&!displayColumns().some(column=>column[2]===state.sort))state.sort=null;
  try{localStorage.setItem(storageKey,JSON.stringify(selectedColumns))}catch(_){}
  closeSettings();
- const shell=document.querySelector('.table-shell');
- shell.classList.remove('columns-highlight');
- if(added.length){addedColumnsFeedback.keys=new Set(added);addedColumnsFeedback.loading=true;shell.setAttribute('aria-busy','true')}
- else shell.removeAttribute('aria-busy');
+ if(added.length)addedColumnsFeedback.pending=new Set(added);
  renderHead();render();
+ if(changed)showSettingsToast();
  if(!added.length)return;
- void shell.offsetWidth;shell.classList.add('columns-highlight');
- const scroller=document.querySelector('#scroller'),first=head.querySelector('[data-column-key="'+CSS.escape(added[0])+'"]');
- if(first){const rect=first.getBoundingClientRect(),viewport=scroller.getBoundingClientRect(),fixed=head.querySelector('.campaign-heading').getBoundingClientRect().width;
-  if(rect.left<viewport.left+fixed||rect.right>viewport.right)scroller.scrollLeft+=rect.left-(viewport.left+fixed)-12}
- addedColumnsFeedback.clearTimer=setTimeout(()=>shell.classList.remove('columns-highlight'),1180);
- addedColumnsFeedback.timer=setTimeout(()=>{
-  addedColumnsFeedback.loading=false;addedColumnsFeedback.keys.clear();shell.removeAttribute('aria-busy');
-  renderHead();render();
- },3000);
+ requestAnimationFrame(highlightVisibleColumns);
 };
 renderHead();render();
